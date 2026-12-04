@@ -20,6 +20,10 @@ jobs:
     env:
       NEXT_PUBLIC_BASE_PATH: /familie-schermtijd
     steps:
+      - name: Git instellen voor SHA-256 repository
+        run: |
+          git config --global init.defaultBranch main
+          git config --global init.objectFormat sha256
       - uses: actions/checkout@v4
         with:
           ref: main
