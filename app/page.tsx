@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { DayEntry, PlatformId, Settings, emptyMinutes, formatMinutes, platformTotal } from '@/lib/types';
 import { addDays, dutchDateLabel, mondayOf, toISODate } from '@/lib/dates';
+import { loadEntries, loadSettings, saveEntries, saveSettings as persistSettings } from '@/lib/storage';
 import QuickEntry from '@/components/QuickEntry';
 import WeekOverview from '@/components/WeekOverview';
 import SettingsPanel from '@/components/SettingsPanel';
@@ -12,18 +13,12 @@ export default function Home() {
   const [entries, setEntries] = useState<DayEntry[]>([]);
   const [activeChild, setActiveChild] = useState('');
   const [selectedDate, setSelectedDate] = useState(() => toISODate(new Date()));
-  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    (async () => {
-      const [s, e] = await Promise.all([
-        fetch('/api/settings').then((r) => r.json()) as Promise<Settings>,
-        fetch('/api/entries').then((r) => r.json()) as Promise<DayEntry[]>,
-      ]);
-      setSettings(s);
-      setEntries(e);
-      if (s.children.length > 0) setActiveChild(s.children[0].name);
-    })();
+    const s = loadSettings();
+    setSettings(s);
+    setEntries(loadEntries());
+    if (s.children.length > 0) setActiveChild(s.children[0].name);
   }, []);
 
   const child = useMemo(
@@ -39,56 +34,51 @@ export default function Home() {
   const minutes = entry?.minutes ?? emptyMinutes();
 
   const updatePlatform = useCallback(
-    async (platform: PlatformId, value: number) => {
+    (platform: PlatformId, value: number) => {
       if (!child) return;
       const next: DayEntry = {
         date: selectedDate,
         child: child.name,
         minutes: { ...emptyMinutes(), ...minutes, [platform]: value },
       };
-      setSaving(true);
-      setEntries((prev) => [
-        ...prev.filter((e) => !(e.date === next.date && e.child === next.child)),
+      const nextEntries = [
+        ...entries.filter((e) => !(e.date === next.date && e.child === next.child)),
         next,
-      ]);
-      try {
-        const res = await fetch('/api/entries', {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(next),
-        });
-        if (!res.ok) throw new Error('opslaan mislukt');
-      } catch {
-        alert('Opslaan is mislukt. Probeer het opnieuw.');
-      } finally {
-        setSaving(false);
-      }
+      ];
+      setEntries(nextEntries);
+      saveEntries(nextEntries);
     },
-    [child, selectedDate, minutes],
+    [child, selectedDate, minutes, entries],
   );
 
-  const resetDay = useCallback(async () => {
+  const resetDay = useCallback(() => {
     if (!child) return;
     const next: DayEntry = { date: selectedDate, child: child.name, minutes: emptyMinutes() };
-    setEntries((prev) => [
-      ...prev.filter((e) => !(e.date === next.date && e.child === next.child)),
+    const nextEntries = [
+      ...entries.filter((e) => !(e.date === next.date && e.child === next.child)),
       next,
-    ]);
-    await fetch('/api/entries', {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(next),
-    });
-  }, [child, selectedDate]);
+    ];
+    setEntries(nextEntries);
+    saveEntries(nextEntries);
+  }, [child, selectedDate, entries]);
 
-  const saveSettings = useCallback(async (s: Settings) => {
+  const saveSettings = useCallback((s: Settings) => {
     setSettings(s);
-    await fetch('/api/settings', {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(s),
-    });
-  }, []);
+    persistSettings(s);
+    if (s.children.length > 0 && !s.children.some((c) => c.name === activeChild)) {
+      setActiveChild(s.children[0].name);
+    }
+  }, [activeChild]);
+
+  const importData = useCallback((data: { entries?: DayEntry[]; settings?: Settings }) => {
+    if (Array.isArray(data.entries)) {
+      setEntries(data.entries);
+      saveEntries(data.entries);
+    }
+    if (data.settings && Array.isArray(data.settings.children)) {
+      saveSettings(data.settings);
+    }
+  }, [saveSettings]);
 
   if (!settings) {
     return <main className="loading">Laden…</main>;
@@ -149,7 +139,6 @@ export default function Home() {
             child={child.name}
             minutes={minutes}
             dailyLimit={child.dailyLimitMinutes}
-            saving={saving}
             onChange={updatePlatform}
             onReset={resetDay}
           />
@@ -164,7 +153,7 @@ export default function Home() {
         <section className="card">Voeg eerst een kind toe in de instellingen.</section>
       )}
 
-      <SettingsPanel settings={settings} onSave={saveSettings} />
+      <SettingsPanel settings={settings} onSave={saveSettings} onImport={importData} />
     </main>
   );
 }

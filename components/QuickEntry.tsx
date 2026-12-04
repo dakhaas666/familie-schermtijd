@@ -1,19 +1,18 @@
 'use client';
 
-import { DayEntry, PLATFORMS, PlatformId, formatMinutes, platformTotal } from '@/lib/types';
+import { PLATFORMS, PlatformId, formatMinutes, platformTotal } from '@/lib/types';
 
 interface Props {
   child: string;
   minutes: Record<PlatformId, number>;
   dailyLimit: number;
-  saving: boolean;
   onChange: (platform: PlatformId, minutes: number) => void;
   onReset: () => void;
 }
 
 const STEPS = [-30, -15, -5, 5, 15, 30, 60];
 
-export default function QuickEntry({ child, minutes, dailyLimit, saving, onChange, onReset }: Props) {
+export default function QuickEntry({ child, minutes, dailyLimit, onChange, onReset }: Props) {
   const total = platformTotal(minutes);
   const over = total - dailyLimit;
 
@@ -21,9 +20,7 @@ export default function QuickEntry({ child, minutes, dailyLimit, saving, onChang
     <section className="card">
       <header className="card-header">
         <h2>Daginvoer — {child}</h2>
-        <span className={saving ? 'save-badge saving' : 'save-badge'}>
-          {saving ? 'Opslaan…' : 'Automatisch opgeslagen'}
-        </span>
+        <span className="save-badge">Lokaal opgeslagen ✓</span>
       </header>
 
       {PLATFORMS.map((p) => (

@@ -1,16 +1,20 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { Settings } from '@/lib/types';
+import { useEffect, useRef, useState } from 'react';
+import { DayEntry, Settings } from '@/lib/types';
+import { loadEntries } from '@/lib/storage';
+import { toISODate } from '@/lib/dates';
 
 interface Props {
   settings: Settings;
-  onSave: (s: Settings) => Promise<void> | void;
+  onSave: (s: Settings) => void;
+  onImport: (data: { entries?: DayEntry[]; settings?: Settings }) => void;
 }
 
-export default function SettingsPanel({ settings, onSave }: Props) {
+export default function SettingsPanel({ settings, onSave, onImport }: Props) {
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<Settings>(settings);
+  const fileRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => setDraft(settings), [settings]);
 
@@ -18,7 +22,7 @@ export default function SettingsPanel({ settings, onSave }: Props) {
     return (
       <section className="card">
         <button type="button" className="ghost-btn" onClick={() => setOpen(true)}>
-          Instellingen (kinderen en daglimieten)
+          Instellingen (kinderen, daglimieten, back-up)
         </button>
       </section>
     );
@@ -29,9 +33,36 @@ export default function SettingsPanel({ settings, onSave }: Props) {
       children: d.children.map((c, idx) => (idx === i ? { ...c, ...patch } : c)),
     }));
 
-  const save = async () => {
-    await onSave(draft);
+  const save = () => {
+    onSave(draft);
     setOpen(false);
+  };
+
+  const exportAll = () => {
+    const blob = new Blob(
+      [JSON.stringify({ version: 1, exportedAt: new Date().toISOString(), entries: loadEntries(), settings: draft }, null, 2)],
+      { type: 'application/json' },
+    );
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `schermtijd-backup-${toISODate(new Date())}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleFile = async (file: File) => {
+    try {
+      const data = JSON.parse(await file.text());
+      if (Array.isArray(data?.entries) || Array.isArray(data?.settings?.children)) {
+        onImport(data);
+        setOpen(false);
+      } else {
+        alert('Dit bestand bevat geen geldige schermtijd-gegevens.');
+      }
+    } catch {
+      alert('Kon het bestand niet lezen. Is het een geldig JSON-back-upbestand?');
+    }
   };
 
   return (
@@ -83,6 +114,29 @@ export default function SettingsPanel({ settings, onSave }: Props) {
         <button type="button" className="ghost-btn" onClick={() => setOpen(false)}>
           Sluiten
         </button>
+      </div>
+      <h2 style={{ marginTop: 18 }}>Back-up</h2>
+      <p className="minutes-label">
+        De gegevens staan op dit apparaat. Maak regelmatig een back-up en zet hem terug op een ander apparaat om te verplaatsen.
+      </p>
+      <div className="settings-actions">
+        <button type="button" className="ghost-btn" onClick={exportAll}>
+          Back-up downloaden
+        </button>
+        <button type="button" className="ghost-btn" onClick={() => fileRef.current?.click()}>
+          Back-up importeren
+        </button>
+        <input
+          ref={fileRef}
+          type="file"
+          accept="application/json,.json"
+          style={{ display: 'none' }}
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            e.target.value = '';
+            if (file) handleFile(file);
+          }}
+        />
       </div>
     </section>
   );
