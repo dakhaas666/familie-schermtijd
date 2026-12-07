@@ -12,6 +12,7 @@ App die de schermtijd van **PlayStation** (PS Family/PS-app), **Nintendo Switch*
 - **Instellingen** voor kinderen en daglimieten (standaard: Robin, 120 min).
 - **PWA**: via "Toevoegen aan startscherm" een eigen app-icoon, werkt offline.
 - **Back-up**: exporteren en importeren van alle gegevens via een JSON-bestand.
+- **Handleiding**: in de app beschikbaar via de link onderaan, of direct op `/handleiding/`.
 
 ## Installeren op je telefoon (Android/iPhone)
 

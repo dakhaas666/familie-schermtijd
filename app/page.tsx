@@ -154,6 +154,15 @@ export default function Home() {
       )}
 
       <SettingsPanel settings={settings} onSave={saveSettings} onImport={importData} />
+
+      <section className="card manual-link-card">
+        <a
+          className="manual-link"
+          href={`${process.env.NEXT_PUBLIC_BASE_PATH ?? ''}/handleiding/`}
+        >
+          📖 Handleiding bekijken — hoe werkt de app?
+        </a>
+      </section>
     </main>
   );
 }
