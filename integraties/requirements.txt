@@ -1,0 +1,2 @@
+pynintendoparental>=1.0
+psnfamily>=0.6

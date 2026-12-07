@@ -4,3 +4,8 @@ node_modules
 out/
 data/
 *.tsbuildinfo
+integraties/.venv/
+integraties/__pycache__/
+integraties/.nintendo-token.json
+integraties/.psn-tokens.json
+integraties/schermtijd-gecombineerd.json
